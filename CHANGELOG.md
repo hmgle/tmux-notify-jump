@@ -4,6 +4,15 @@ Notable changes to tmux-notify-jump are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- Antigravity CLI (`agy`) lifecycle hook integration (`notify-agy.sh`) for
+  `Stop` (completion, errors, and limits) and `PreToolUse` (`ask_question`
+  prompts), plus optional `PostToolUse` error reporting. Install or remove the
+  `"tmux-notify-jump"` entry in `~/.gemini/config/hooks.json` with
+  `--configure-agy` (requires `jq`).
+- Antigravity wrapper and `hooks.json` checks in `--doctor`.
+
 ## [1.7.2] - 2026-11-27
 
 ### Fixed

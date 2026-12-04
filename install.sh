@@ -11,6 +11,7 @@ CONFIGURE_CLAUDE=0
 CONFIGURE_KIMI=0
 CONFIGURE_GROK=0
 CONFIGURE_COPILOT=0
+CONFIGURE_AGY=0
 CONFIGURE_OPENCODE=0
 CONFIGURE_PI=0
 CONFIGURE_STEP=0
@@ -22,6 +23,7 @@ CLAUDE_CONFIG_PATH="${CLAUDE_CONFIG_PATH:-}"
 KIMI_CONFIG_PATH="${KIMI_CONFIG_PATH:-}"
 GROK_HOOKS_PATH="${GROK_HOOKS_PATH:-}"
 COPILOT_HOOKS_PATH="${COPILOT_HOOKS_PATH:-}"
+AGY_HOOKS_PATH="${AGY_HOOKS_PATH:-}"
 OPENCODE_PLUGIN_PATH="${OPENCODE_PLUGIN_PATH:-}"
 PI_EXTENSION_PATH="${PI_EXTENSION_PATH:-}"
 STEP_EXTENSION_PATH="${STEP_EXTENSION_PATH:-}"
@@ -45,6 +47,7 @@ Options:
   --configure-kimi  Configure Kimi Code CLI hooks (opt-in)
   --configure-grok  Configure Grok Build hooks (opt-in)
   --configure-copilot Configure GitHub Copilot CLI hooks (opt-in)
+  --configure-agy   Configure Antigravity CLI (agy) hooks (opt-in)
   --configure-opencode Configure OpenCode plugin (opt-in)
   --configure-pi    Configure Pi coding agent extension (opt-in)
   --configure-step  Configure Step Code (step) extension (opt-in)
@@ -59,6 +62,7 @@ Options:
   --kimi-config <path>   Kimi config.toml path (default: ~/.kimi-code/config.toml)
   --grok-hooks-path <path> Grok hooks dir (default: \$GROK_HOME/hooks or ~/.grok/hooks)
   --copilot-hooks-path <path> Copilot hooks dir (default: \$COPILOT_HOME/hooks or ~/.copilot/hooks)
+  --agy-hooks-path <path> Antigravity hooks.json path (default: ~/.gemini/config/hooks.json)
   --opencode-plugin-path <path> OpenCode plugins dir (default: ~/.config/opencode/plugins)
   --pi-extension-path <path> Pi extensions dir (default: ~/.pi/agent/extensions)
   --step-extension-path <path> Step Code extensions dir (default: derived from
@@ -82,6 +86,7 @@ Examples:
   $0 --prefix "\$HOME/.local" --symlink --configure-kimi
   $0 --prefix "\$HOME/.local" --symlink --configure-grok
   $0 --prefix "\$HOME/.local" --symlink --configure-copilot
+  $0 --prefix "\$HOME/.local" --symlink --configure-agy
   $0 --prefix "\$HOME/.local" --symlink --configure-opencode
   $0 --prefix "\$HOME/.local" --symlink --configure-pi
   $0 --prefix "\$HOME/.local" --symlink --configure-step
@@ -811,6 +816,104 @@ Restart Copilot CLI to load the updated hooks."
     echo 'Restart Copilot CLI to load the hooks.'
 }
 
+configure_agy() {
+    local cfg="${AGY_HOOKS_PATH:-$HOME/.gemini/config/hooks.json}"
+    local notify_cmd hook_entry tmp mode=""
+
+    # Check the discovery-facing filename before following symlinks.
+    if [ "${cfg##*/}" != hooks.json ]; then
+        echo "Warning: file is not named hooks.json; Antigravity will not discover it directly: $cfg" >&2
+        echo 'Place or symlink this file as ~/.gemini/config/hooks.json (or .agents/hooks.json), then check /hooks.' >&2
+    fi
+
+    if [ -L "$cfg" ] && [ ! -e "$cfg" ]; then
+        die "Antigravity hooks symlink is dangling: $cfg"
+    fi
+    cfg="$(resolve_config_path "$cfg")"
+    if [ -e "$cfg" ] && [ ! -f "$cfg" ]; then
+        die "Antigravity hooks path exists but is not a regular file; not modifying: $cfg"
+    fi
+
+    # Hooks run via `sh -c` from the hooks.json directory and may have a restricted PATH.
+    notify_cmd="$(CDPATH='' cd -P -- "$BINDIR/." >/dev/null && pwd -P)/notify-agy.sh"
+    hook_entry="$(jq -n --arg cmd "$notify_cmd" '
+        ("exec " + ([$cmd] | @sh)) as $shell_cmd |
+        {
+            Stop: [
+                {type: "command", command: $shell_cmd, timeout: 10}
+            ],
+            PreToolUse: [
+                {
+                    matcher: "ask_question",
+                    hooks: [
+                        {type: "command", command: $shell_cmd, timeout: 10}
+                    ]
+                }
+            ]
+        }
+    ')"
+
+    if [ -f "$cfg" ]; then
+        if ! jq -es 'length == 0 or (length == 1 and (.[0] | type == "object"))' "$cfg" >/dev/null 2>&1; then
+            die "Antigravity hooks file has invalid JSON or non-object root; not modifying: $cfg"
+        fi
+        if jq -es --argjson entry "$hook_entry" \
+            'length == 1 and .[0]["tmux-notify-jump"] == $entry' "$cfg" >/dev/null 2>&1; then
+            echo "Antigravity CLI already configured: $cfg"
+            return 0
+        fi
+    fi
+
+    ensure_parent_dir "$cfg"
+    tmp="$(mktemp "${cfg}.tmp.XXXXXX")"
+    if [ -f "$cfg" ]; then
+        mode="$(file_mode "$cfg")"
+        if ! jq -s --argjson entry "$hook_entry" \
+            '(.[0] // {}) | .["tmux-notify-jump"] = $entry' "$cfg" >"$tmp"; then
+            rm -f "$tmp"
+            die "Could not update Antigravity hooks: $cfg"
+        fi
+        backup_file "$cfg"
+    else
+        if ! jq -n --argjson entry "$hook_entry" '{"tmux-notify-jump": $entry}' >"$tmp"; then
+            rm -f "$tmp"
+            die "Could not create Antigravity hooks: $cfg"
+        fi
+    fi
+    [ -z "$mode" ] || chmod "$mode" "$tmp"
+    mv -f "$tmp" "$cfg"
+    echo "Configured Antigravity CLI hooks in: $cfg"
+    echo 'Start a new agy session (or check /hooks) to verify loaded hooks.'
+}
+
+unconfigure_agy() {
+    local cfg="${AGY_HOOKS_PATH:-$HOME/.gemini/config/hooks.json}"
+    local tmp="" mode=""
+
+    if [ -L "$cfg" ] && [ ! -e "$cfg" ]; then
+        return 0
+    fi
+    cfg="$(resolve_config_path "$cfg")"
+    [ -f "$cfg" ] || return 0
+    command -v jq >/dev/null 2>&1 || die "jq is required to remove Antigravity CLI hooks from: $cfg"
+    if ! jq -es 'length == 0 or (length == 1 and (.[0] | type == "object"))' "$cfg" >/dev/null 2>&1; then
+        die "Antigravity hooks file has invalid JSON or non-object root; not modifying: $cfg"
+    fi
+    if ! jq -es 'length == 1 and (.[0] | has("tmux-notify-jump"))' "$cfg" >/dev/null 2>&1; then
+        return 0
+    fi
+    mode="$(file_mode "$cfg")"
+    tmp="$(mktemp "${cfg}.tmp.XXXXXX")"
+    if ! jq -s '(.[0] // {}) | del(.["tmux-notify-jump"])' "$cfg" >"$tmp"; then
+        rm -f "$tmp"
+        die "Could not update Antigravity hooks: $cfg"
+    fi
+    backup_file "$cfg"
+    [ -z "$mode" ] || chmod "$mode" "$tmp"
+    mv -f "$tmp" "$cfg"
+    echo "Removed Antigravity CLI hooks from: $cfg"
+}
+
 configure_opencode() {
     local plugin_dir="${OPENCODE_PLUGIN_PATH:-$HOME/.config/opencode/plugins}"
     local client_src="$REPO_DIR/opencode-plugin/client"
@@ -1218,6 +1321,9 @@ while [ $# -gt 0 ]; do
         --configure-copilot)
             CONFIGURE_COPILOT=1
             ;;
+        --configure-agy)
+            CONFIGURE_AGY=1
+            ;;
         --configure-opencode)
             CONFIGURE_OPENCODE=1
             ;;
@@ -1262,6 +1368,11 @@ while [ $# -gt 0 ]; do
             shift
             [ $# -gt 0 ] || die "--copilot-hooks-path requires a path"
             COPILOT_HOOKS_PATH="$1"
+            ;;
+        --agy-hooks-path)
+            shift
+            [ $# -gt 0 ] || die "--agy-hooks-path requires a path"
+            AGY_HOOKS_PATH="$1"
             ;;
         --opencode-plugin-path)
             shift
@@ -1342,6 +1453,7 @@ FILES=(
     notify-kimi-code.sh
     notify-grok.sh
     notify-copilot.sh
+    notify-agy.sh
     notify-opencode.sh
     notify-pi.sh
     notify-step.sh
@@ -1366,12 +1478,19 @@ if [ "$UNINSTALL" -eq 1 ]; then
     if [ "$CONFIGURE_STEP" -eq 1 ]; then
         unconfigure_step
     fi
+    if [ "$CONFIGURE_AGY" -eq 1 ]; then
+        unconfigure_agy
+    fi
     echo "Uninstalled from: $BINDIR"
     exit 0
 fi
 
 if [ "$CONFIGURE_COPILOT" -eq 1 ] && ! command -v jq >/dev/null 2>&1; then
     die "Install jq before using --configure-copilot. Copilot notifications also require jq."
+fi
+
+if [ "$CONFIGURE_AGY" -eq 1 ] && ! command -v jq >/dev/null 2>&1; then
+    die "Install jq before using --configure-agy. Antigravity CLI notifications also require jq."
 fi
 
 mkdir -p "$BINDIR"
@@ -1434,6 +1553,10 @@ fi
 
 if [ "$CONFIGURE_COPILOT" -eq 1 ]; then
     configure_copilot
+fi
+
+if [ "$CONFIGURE_AGY" -eq 1 ]; then
+    configure_agy
 fi
 
 if [ "$CONFIGURE_OPENCODE" -eq 1 ]; then

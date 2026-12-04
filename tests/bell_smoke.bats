@@ -14,7 +14,7 @@ setup() {
     export TMUX_NOTIFY_DEBUG=0
     unset TMUX_NOTIFY_JUMP_SH TMUX_NOTIFY_ALREADY_DETACHED
     local prefix
-    for prefix in CODEX CLAUDE KIMI GROK OPENCODE PI OMP; do
+    for prefix in CODEX CLAUDE KIMI GROK AGY OPENCODE PI OMP; do
         unset "${prefix}_NOTIFY_BELL" "${prefix}_NOTIFY_EVENTS" "${prefix}_NOTIFY_EXCLUDE_EVENTS"
         unset "${prefix}_NOTIFY_TERMINAL_METHOD"
     done
@@ -97,6 +97,7 @@ notify-codex.sh|CODEX|{"type":"agent-turn-complete"}
 notify-claude-code.sh|CLAUDE|{"hook_event_name":"Stop"}
 notify-kimi-code.sh|KIMI|{"hook_event_name":"Stop"}
 notify-grok.sh|GROK|{"hookEventName":"stop","reason":"end_turn"}
+notify-agy.sh|AGY|{"hookEventName":"Stop"}
 notify-opencode.sh|OPENCODE|{"event_type":"session.idle"}
 notify-pi.sh|PI|{"event":"agent_settled"}
 notify-omp.sh|OMP|{"event":"session_stop"}
@@ -130,6 +131,7 @@ notify-codex.sh|CODEX|{"type":"agent-turn-complete"}
 notify-claude-code.sh|CLAUDE|{"hook_event_name":"Stop"}
 notify-kimi-code.sh|KIMI|{"hook_event_name":"Stop"}
 notify-grok.sh|GROK|{"hookEventName":"stop","reason":"end_turn"}
+notify-agy.sh|AGY|{"hookEventName":"Stop"}
 notify-opencode.sh|OPENCODE|{"event_type":"session.idle"}
 notify-pi.sh|PI|{"event":"agent_settled"}
 notify-step.sh|STEP|{"event":"agent_settled"}

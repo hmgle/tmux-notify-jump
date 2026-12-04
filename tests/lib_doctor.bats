@@ -21,7 +21,7 @@ setup() {
     FAKE_OS=Linux
     FAKE_PASSTHROUGH=off
     FAKE_FOCUS_EVENTS=off
-    unset CODEX_HOME CODEX_CONFIG_PATH CODEX_HOOKS_PATH COPILOT_HOME COPILOT_HOOKS_PATH
+    unset CODEX_HOME CODEX_CONFIG_PATH CODEX_HOOKS_PATH COPILOT_HOME COPILOT_HOOKS_PATH AGY_HOOKS_PATH
     unset TMUX_NOTIFY_TERMINAL_METHOD
     unset CODEX_NOTIFY_EVENTS CODEX_NOTIFY_EXCLUDE_EVENTS
     for tool in tmux fzf jq ps notify-send xdotool; do
@@ -97,6 +97,17 @@ tmux_cmd() {
     [ "$status" -eq 0 ]
     [[ "$output" == *"Wrapper copilot"* ]]
     [[ "$output" == *"copilot home/hooks/tmux-notify-jump.json"* ]]
+}
+
+@test "doctor reports the Antigravity wrapper and user hooks path" {
+    AGY_HOOKS_PATH="$TEST_TEMP_DIR/agy config/hooks.json"
+    export AGY_HOOKS_PATH
+
+    run tmux_notify_doctor
+
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"Wrapper agy"* ]]
+    [[ "$output" == *"agy config/hooks.json"* ]]
 }
 
 @test "doctor warns about missing opt-in integration and old tmux" {
@@ -227,7 +238,7 @@ tmux_cmd() {
     printf 'model = "custom"\n' >"$HOME/.codex/config.toml"
     run tmux_notify_doctor
     [ "$status" -eq 0 ]
-    [ "$(printf '%s\n' "$output" | rg -c 'Wrapper .*executable')" -eq 9 ]
+    [ "$(printf '%s\n' "$output" | rg -c 'Wrapper .*executable')" -eq 10 ]
     [[ "$output" == *'Config claude'*'wrapper text reference found; registration unverified'* ]]
     [[ "$output" == *'Config codex'*'no wrapper text reference'* ]]
     [[ "$output" == *'Config kimi'*'absent or unreadable'* ]]
@@ -241,7 +252,7 @@ tmux_cmd() {
     source "$TEST_TEMP_DIR/installed/tmux-notify-jump-lib.sh"
     run tmux_notify_doctor_agents
     [ "$status" -eq 0 ]
-    [ "$(printf '%s\n' "$output" | rg -c 'missing or not executable')" -eq 9 ]
+    [ "$(printf '%s\n' "$output" | rg -c 'missing or not executable')" -eq 10 ]
     [ ! -x "$TEST_TEMP_DIR/installed/notify-codex.sh" ]
 }
 
@@ -482,6 +493,17 @@ SH
 
     [ "$status" -eq 0 ]
     [[ "$output" == *"Config copilot"* ]]
+    [[ "$output" == *"$cfg (wrapper text reference found; registration unverified)"* ]]
+}
+
+@test "doctor accepts an explicit Antigravity hooks path" {
+    cfg="$TEST_TEMP_DIR/custom Agy hooks.json"
+    printf '{"tmux-notify-jump":{"Stop":[{"type":"command","command":"notify-agy.sh"}]}}\n' >"$cfg"
+
+    run tmux_notify_doctor_cli --agent-config "agy=$cfg"
+
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"Config agy"* ]]
     [[ "$output" == *"$cfg (wrapper text reference found; registration unverified)"* ]]
 }
 

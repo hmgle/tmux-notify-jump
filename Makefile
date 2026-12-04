@@ -11,6 +11,7 @@ SCRIPTS := \
 	notify-kimi-code.sh \
 	notify-grok.sh \
 	notify-copilot.sh \
+	notify-agy.sh \
 	notify-opencode.sh \
 	notify-pi.sh \
 	notify-step.sh \

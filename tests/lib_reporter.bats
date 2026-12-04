@@ -44,6 +44,7 @@ codex|Codex|{"type":"agent-turn-complete"}
 claude-code|Claude|{"hook_event_name":"Stop"}
 kimi-code|Kimi|{"hook_event_name":"Stop"}
 grok|Grok|{"hookEventName":"stop","reason":"end_turn"}
+agy|Agy|{"hookEventName":"Stop"}
 opencode|OpenCode|{"event_type":"session.idle"}
 pi|Pi|{"event":"agent_settled"}
 step|Step|{"event":"agent_settled"}
@@ -57,6 +58,10 @@ EVENTS
     [ "$(tmux_notify_event_kind kimi PermissionRequest)" = attention ]
     [ "$(tmux_notify_event_kind grok notification permission_prompt)" = attention ]
     [ "$(tmux_notify_event_kind grok notification auth_success)" = complete ]
+    [ "$(tmux_notify_event_kind agy PreToolUse ask_question)" = attention ]
+    [ "$(tmux_notify_event_kind agy PostToolUse error)" = attention ]
+    [ "$(tmux_notify_event_kind agy Stop ERROR)" = attention ]
+    [ "$(tmux_notify_event_kind agy Stop NO_TOOL_CALL)" = complete ]
     [ "$(tmux_notify_event_kind opencode permission.asked)" = attention ]
     [ "$(tmux_notify_event_kind opencode permission.replied)" = complete ]
     [ "$(tmux_notify_event_kind step ui_prompt_start)" = attention ]
@@ -81,5 +86,6 @@ EVENTS
 claude-code|Claude|{"hook_event_name":"Stop"}
 kimi-code|Kimi|{"hook_event_name":"Stop"}
 grok|Grok|{"hookEventName":"stop","reason":"end_turn"}
+agy|Agy|{"hookEventName":"Stop"}
 EVENTS
 }

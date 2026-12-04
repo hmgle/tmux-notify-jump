@@ -27,6 +27,7 @@ before launch; that bridge does not load the shared env file. See
 - [Kimi Code](#kimi-code-cli-integration)
 - [Grok Build](#grok-build-integration)
 - [GitHub Copilot CLI](#github-copilot-cli-integration)
+- [Antigravity CLI (agy)](#antigravity-cli-agy-integration)
 - [OpenCode](#opencode-integration)
 - [Pi](#pi-integration)
 - [omp](#omp-integration)
@@ -34,9 +35,9 @@ before launch; that bridge does not load the shared env file. See
 
 ## Shared wrapper behavior
 
-All nine integrations use shell wrappers with the behavior below. Replace
+All ten integrations use shell wrappers with the behavior below. Replace
 `<AGENT>` in variable names with `CODEX`, `CLAUDE`, `KIMI`, `GROK`, `COPILOT`,
-`OPENCODE`, `PI`, `STEP`, or `OMP`; each section lists its event and UI overrides.
+`AGY`, `OPENCODE`, `PI`, `STEP`, or `OMP`; each section lists its event and UI overrides.
 
 - Start the agent inside the intended tmux pane so `TMUX_PANE` identifies the
   task. If it is missing, wrappers try process ancestry. Shared daemons need
@@ -470,6 +471,104 @@ Optional settings can be placed in the shared environment file:
 - `COPILOT_NOTIFY_DEBUG`: log to `$COPILOT_HOME/logs/notify-copilot.log`, or `~/.copilot/logs/notify-copilot.log`; override with `COPILOT_NOTIFY_DEBUG_LOG`
 
 See the [official Copilot CLI hook setup](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/use-hooks) and [hook reference](https://docs.github.com/en/copilot/reference/hooks-reference) for event details and hook restrictions.
+
+## Antigravity CLI (agy) integration
+
+[Antigravity CLI (`agy`)](https://antigravity.google/docs/hooks) supports
+lifecycle command hooks configured in `hooks.json`. `notify-agy.sh` reads
+Antigravity's camelCase JSON payload from stdin, sends detached notifications,
+and returns the required JSON response on stdout (`{}` for `Stop` and other
+lifecycle hooks, `{"decision":"allow"}` for `PreToolUse`).
+
+Install `jq`, then run the installer to register the `"tmux-notify-jump"` hook
+entry:
+
+```bash
+./install.sh --prefix "$HOME/.local" --copy --configure-agy
+```
+
+By default the installer updates `~/.gemini/config/hooks.json` (Antigravity's
+global hooks file; hooks in `~/.gemini/antigravity-cli/settings.json` are not
+loaded). Override the file path with `--agy-hooks-path <path>` or
+`AGY_HOOKS_PATH` (for example, to write a project-level `.agents/hooks.json`).
+The installer backs up existing files, preserves other named hooks, and is
+idempotent. Use `--uninstall --configure-agy` to remove only the
+`"tmux-notify-jump"` key from `hooks.json` while keeping unrelated hooks.
+
+For manual setup, merge this named hook into `~/.gemini/config/hooks.json` (or
+`<workspace>/.agents/hooks.json`) with the absolute path to your installed
+wrapper:
+
+```json
+{
+  "tmux-notify-jump": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "exec '/path/to/notify-agy.sh'",
+        "timeout": 10
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "ask_question",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "exec '/path/to/notify-agy.sh'",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+Note that `Stop`, `SessionStart`, `PreInvocation`, and `PostInvocation` use a
+flat list of handler objects in `hooks.json`, while `PreToolUse` and
+`PostToolUse` use grouped `{matcher, hooks}` objects.
+
+Default registered events:
+
+- `Stop`: notifies when a turn finishes (`Response Complete`, using
+  `lastUserInput` as the body when available) and routes with `attention`
+  priority on `ERROR` or limit stops (`MAX_INVOCATIONS`,
+  `MAX_FORCED_INVOCATIONS`, `MAX_TOKEN_BUDGET_EXCEEDED`). `USER_CANCELED` stops
+  are ignored.
+- `PreToolUse` (`matcher: "ask_question"`): notifies with `attention` priority
+  (`Input Needed` and the first question text) right before `agy` prompts you
+  with multiple-choice questions, and returns `{"decision":"allow"}` so the tool
+  runs normally.
+- `PostToolUse` (not registered by default to avoid per-tool hook overhead): if
+  you add it manually in `hooks.json`, `notify-agy.sh` notifies with `attention`
+  priority only when `.error` is non-empty.
+
+Optional settings can be placed in the shared environment file:
+
+- `AGY_NOTIFY_EVENTS`: event whitelist (empty = default: `Stop,PreToolUse,PostToolUse`)
+- `AGY_NOTIFY_EXCLUDE_EVENTS`: event blacklist (set to `*` to disable all)
+- `AGY_NOTIFY_SHOW_EVENT_TYPE`: include `[event]` in the title (`1`/`0`; default: `1`)
+- `AGY_NOTIFY_CLI_ONLY`: skip payloads whose `transcriptPath` or
+  `artifactDirectoryPath` identifies Antigravity App (`.../antigravity/...`) or
+  Antigravity IDE (`.../antigravity-ide/...`) since `~/.gemini/config/hooks.json`
+  is shared across Antigravity products (`1`/`0`; default: `1`)
+- `AGY_NOTIFY_UI`: `notification` or `dialog` (falls back to `TMUX_NOTIFY_UI`)
+- `AGY_NOTIFY_UI_BY_EVENT`: per-event UI override (matches event label such as
+  `ask_question` first, then `hookEventName`, e.g. `Stop:notification,ask_question:dialog`)
+- `AGY_NOTIFY_TIMEOUT_MS`: default timeout in milliseconds (default: `0`)
+- `AGY_NOTIFY_TIMEOUT_MS_BY_EVENT`: per-event timeout override in milliseconds
+- `AGY_NOTIFY_DEBUG`: log wrapper diagnostics to
+  `~/.gemini/antigravity-cli/log/notify-agy.log`; override with `AGY_NOTIFY_DEBUG_LOG`
+
+Notes:
+
+- Start a new `agy` session after configuring hooks and inspect loaded hooks
+  inside the TUI with `/hooks`.
+- Antigravity CLI also has a built-in `"notifications"` boolean in
+  `~/.gemini/antigravity-cli/settings.json` (default: `false`). Leave it `false`
+  unless you want both built-in notifications and `tmux-notify-jump`.
+- See the [official Antigravity Hooks documentation](https://antigravity.google/docs/hooks) for the complete schema and event contract.
 
 ## OpenCode integration
 

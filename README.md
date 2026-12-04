@@ -10,7 +10,7 @@
 
 Get notified when your coding agent finishes or needs attention, then return to
 the right tmux pane. Works on Linux and macOS with Codex, Claude Code, Kimi Code,
-Grok Build, Copilot CLI, OpenCode, Pi, Step Code, and omp. You can also send
+Grok Build, Copilot CLI, Antigravity CLI (`agy`), OpenCode, Pi, Step Code, and omp. You can also send
 notifications from your own commands.
 
 - **Local desktop:** click **Jump** to return to the task's pane.
@@ -120,6 +120,7 @@ The commands below use `~/.local/bin`; append your original `--prefix` or
 | [Kimi Code](docs/integrations.md#kimi-code-cli-integration) | `./install.sh --copy --configure-kimi` | Completion, approval request, failed turn, background task terminal states |
 | [Grok Build](docs/integrations.md#grok-build-integration) | `./install.sh --copy --configure-grok` | Completion, permission/idle prompts, failed tool calls |
 | [GitHub Copilot CLI](docs/integrations.md#github-copilot-cli-integration) | `./install.sh --copy --configure-copilot` | `agentStop`, permission and input prompts |
+| [Antigravity CLI (`agy`)](docs/integrations.md#antigravity-cli-agy-integration) | `./install.sh --copy --configure-agy` | Turn stopped/failed + `ask_question` prompts |
 | [OpenCode](docs/integrations.md#opencode-integration) | `./install.sh --copy --configure-opencode` | Session idle + permission asked |
 | [Pi](docs/integrations.md#pi-integration) | `./install.sh --copy --configure-pi` | Agent fully settled |
 | [Step Code](docs/integrations.md#step-code-integration) | `./install.sh --copy --configure-step` | Agent fully settled; prompt notifications are opt-in |
@@ -317,6 +318,7 @@ First remove this tool's agent registrations while keeping unrelated hooks:
 | Codex | This wrapper's top-level `notify` entry and its handlers in `hooks.json` or inline hooks, if configured |
 | Claude / Kimi | Only the hook entries calling this tool's wrapper |
 | Grok / Copilot CLI | This tool's `tmux-notify-jump.json` in the configured hooks directory |
+| Antigravity CLI (`agy`) | Remove the `tmux-notify-jump` key from `~/.gemini/config/hooks.json`, or add `--configure-agy` to the uninstall command |
 | OpenCode | `tmux-notify-jump.ts` and `tmux-notify-jump-client/` in the configured plugins directory |
 | Pi / omp | This tool's `tmux-notify-jump.ts` in the configured extension directory |
 | Step | Remove its extension manually, or add `--configure-step` to the uninstall command |

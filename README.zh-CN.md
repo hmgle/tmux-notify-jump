@@ -8,7 +8,7 @@
 
 [English](README.md) | **简体中文**
 
-当编码代理完成任务或需要你处理时发出通知，并在点击后返回正确的 tmux pane。支持 Linux、macOS，以及 Codex、Claude Code、Kimi Code、Grok Build、GitHub Copilot CLI、OpenCode、Pi、Step Code 和 omp。你也可以从自己的脚本发送通知。
+当编码代理完成任务或需要你处理时发出通知，并在点击后返回正确的 tmux pane。支持 Linux、macOS，以及 Codex、Claude Code、Kimi Code、Grok Build、GitHub Copilot CLI、Antigravity CLI (`agy`)、OpenCode、Pi、Step Code 和 omp。你也可以从自己的脚本发送通知。
 
 - **本地桌面：** 点击 **Jump** 返回任务所在的 pane。
 - **SSH：** 在 tmux Inbox 中查看待处理任务，再用快捷键跳转。
@@ -108,6 +108,7 @@ dry-run 只打印设置，不发送通知。接下来选择一个代理集成，
 | [Kimi Code](docs/integrations.md#kimi-code-cli-integration) | `./install.sh --copy --configure-kimi` | 完成、审批、失败回合、后台任务终止 |
 | [Grok Build](docs/integrations.md#grok-build-integration) | `./install.sh --copy --configure-grok` | 完成、权限/空闲提示、工具失败 |
 | [GitHub Copilot CLI](docs/integrations.md#github-copilot-cli-integration) | `./install.sh --copy --configure-copilot` | `agentStop` 阶段、权限与输入提示 |
+| [Antigravity CLI (`agy`)](docs/integrations.md#antigravity-cli-agy-integration) | `./install.sh --copy --configure-agy` | 回合结束/失败 + `ask_question` 输入提示 |
 | [OpenCode](docs/integrations.md#opencode-integration) | `./install.sh --copy --configure-opencode` | session idle + permission asked |
 | [Pi](docs/integrations.md#pi-integration) | `./install.sh --copy --configure-pi` | agent 完全空闲 |
 | [Step Code](docs/integrations.md#step-code-integration) | `./install.sh --copy --configure-step` | agent 完全空闲；提示通知需单独开启 |
@@ -290,6 +291,7 @@ hooks 目录，再用新的安装路径和 `--configure-copilot` 重跑安装器
 | Codex | 本工具的顶层 `notify` 和 `hooks.json`/inline hooks 中的对应处理器 |
 | Claude / Kimi | 只删除调用本工具包装脚本的 hook 项 |
 | Grok / Copilot CLI | 配置 hooks 目录中的 `tmux-notify-jump.json` |
+| Antigravity CLI (`agy`) | 从 `~/.gemini/config/hooks.json` 删除 `tmux-notify-jump` 键，或在卸载命令中加入 `--configure-agy` |
 | OpenCode | plugins 目录中的 `tmux-notify-jump.ts` 和 `tmux-notify-jump-client/` |
 | Pi / omp | extension 目录中的 `tmux-notify-jump.ts` |
 | Step | 手动删除 extension，或在卸载命令中加入 `--configure-step` |
