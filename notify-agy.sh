@@ -56,7 +56,7 @@ is_non_cli_surface() {
     # directories named antigravity do not match.
     local path="${1:-}"
     case "$path" in
-        */.gemini/antigravity/*|*/.gemini/antigravity-ide/*)
+        */.gemini/antigravity|*/.gemini/antigravity/*|*/.gemini/antigravity-ide|*/.gemini/antigravity-ide/*)
             return 0
             ;;
     esac
@@ -107,21 +107,54 @@ need() {
 
 need jq
 
-if ! jq -es 'length == 1 and (.[0] | type == "object")' >/dev/null 2>&1 <<<"$payload"; then
+# Validate payload is a single JSON object and extract all needed fields in one jq pass.
+EVENT_NAME=""
+TOOL_NAME=""
+TRANSCRIPT_PATH=""
+ARTIFACT_PATH=""
+TERM_REASON=""
+ERROR_MSG=""
+LAST_INPUT=""
+FULLY_IDLE=""
+QUESTION=""
+SESSION_INFO=""
+if ! {
+    IFS= read -r -d '' EVENT_NAME &&
+    IFS= read -r -d '' TOOL_NAME &&
+    IFS= read -r -d '' TRANSCRIPT_PATH &&
+    IFS= read -r -d '' ARTIFACT_PATH &&
+    IFS= read -r -d '' TERM_REASON &&
+    IFS= read -r -d '' ERROR_MSG &&
+    IFS= read -r -d '' LAST_INPUT &&
+    IFS= read -r -d '' FULLY_IDLE &&
+    IFS= read -r -d '' QUESTION &&
+    IFS= read -r -d '' SESSION_INFO
+} < <(jq -jes '
+    def s(f): (first(f, null) | if type == "string" then gsub("\u0000"; "") else "" end);
+    select(length == 1 and (.[0] | type == "object")) | .[0] |
+    s(.hookEventName), "\u0000",
+    s(.toolCall | objects | .name), "\u0000",
+    s(.transcriptPath), "\u0000",
+    s(.artifactDirectoryPath), "\u0000",
+    s(.terminationReason), "\u0000",
+    s(.error), "\u0000",
+    s(.lastUserInput), "\u0000",
+    (if .fullyIdle == false then "false" else "" end), "\u0000",
+    s(.toolCall | objects | .args | objects | .questions | arrays | .[0] | objects | .question), "\u0000",
+    s((.cwd, .conversationId) | strings | select(length > 0)), "\u0000"
+' <<<"$payload" 2>/dev/null 3>&-); then
     log_debug "invalid JSON payload; ignoring"
     exit 0
 fi
 
-EVENT_NAME="$(jq -r '(.hookEventName // empty) | select(type == "string")' <<<"$payload" 2>/dev/null || true)"
 EVENT_NAME="$(trim_ws "$EVENT_NAME")"
+TOOL_NAME="$(trim_ws "$TOOL_NAME")"
 
 # Antigravity treats PreToolUse "allow" as automatic approval. Only ask_question,
 # which has no permission prompt, gets it; set it before any early exit so
 # filtering never blocks the question. Other tools get no decision and no
 # notification so a broad matcher cannot bypass permission prompts.
 if [ "$EVENT_NAME" = "PreToolUse" ]; then
-    TOOL_NAME="$(jq -r '(.toolCall.name // empty) | select(type == "string")' <<<"$payload" 2>/dev/null || true)"
-    TOOL_NAME="$(trim_ws "$TOOL_NAME")"
     if [ "$TOOL_NAME" != "ask_question" ]; then
         log_debug "ignoring unsupported PreToolUse tool: ${TOOL_NAME:-unknown}"
         exit 0
@@ -132,8 +165,6 @@ fi
 # ~/.gemini/config/hooks.json is shared across Antigravity CLI, App, and IDE.
 # Skip non-CLI surfaces by default when payload paths identify App or IDE.
 if is_truthy "${AGY_NOTIFY_CLI_ONLY:-1}"; then
-    TRANSCRIPT_PATH="$(jq -r '(.transcriptPath // empty) | select(type == "string")' <<<"$payload" 2>/dev/null || true)"
-    ARTIFACT_PATH="$(jq -r '(.artifactDirectoryPath // empty) | select(type == "string")' <<<"$payload" 2>/dev/null || true)"
     if is_non_cli_surface "$TRANSCRIPT_PATH" || is_non_cli_surface "$ARTIFACT_PATH"; then
         log_debug "ignoring non-CLI Antigravity surface"
         exit 0
@@ -161,14 +192,11 @@ MESSAGE=""
 
 case "$EVENT_NAME" in
     Stop)
-        TERM_REASON="$(jq -r '(.terminationReason // empty) | select(type == "string")' <<<"$payload" 2>/dev/null || true)"
         TERM_REASON="$(trim_ws "$TERM_REASON")"
         if [ "$TERM_REASON" = "USER_CANCELED" ]; then
             log_debug "ignoring user-canceled stop"
             exit 0
         fi
-        ERROR_MSG="$(jq -r '(.error // empty) | select(type == "string")' <<<"$payload" 2>/dev/null || true)"
-        LAST_INPUT="$(jq -r '(.lastUserInput // empty) | select(type == "string")' <<<"$payload" 2>/dev/null || true)"
         if [ "$TERM_REASON" = "ERROR" ] || [ -n "$ERROR_MSG" ]; then
             EVENT_SUBTYPE="ERROR"
             TITLE_MSG="Turn Failed"
@@ -184,8 +212,7 @@ case "$EVENT_NAME" in
                     # The loop also stops while subagents or background tasks
                     # still run, then resumes when they report. Wait for the
                     # fully idle stop; a missing field is treated as idle.
-                    if is_truthy "${AGY_NOTIFY_STOP_REQUIRE_IDLE:-1}" &&
-                        jq -e '.fullyIdle == false' >/dev/null 2>&1 <<<"$payload"; then
+                    if is_truthy "${AGY_NOTIFY_STOP_REQUIRE_IDLE:-1}" && [ "$FULLY_IDLE" = "false" ]; then
                         log_debug "ignoring stop while background work is running: ${TERM_REASON:-unknown}"
                         exit 0
                     fi
@@ -200,14 +227,10 @@ case "$EVENT_NAME" in
         EVENT_SUBTYPE="ask_question"
         EVENT_LABEL="ask_question"
         TITLE_MSG="Input Needed"
-        QUESTION="$(jq -r '(.toolCall.args.questions[0].question // empty) | select(type == "string")' <<<"$payload" 2>/dev/null || true)"
         MESSAGE="${QUESTION:-Awaiting your answer}"
         ;;
     PostToolUse)
-        TOOL_NAME="$(jq -r '(.toolCall.name // empty) | select(type == "string")' <<<"$payload" 2>/dev/null || true)"
-        TOOL_NAME="$(trim_ws "$TOOL_NAME")"
         TOOL_NAME="${TOOL_NAME:-Unknown}"
-        ERROR_MSG="$(jq -r '(.error // empty) | select(type == "string")' <<<"$payload" 2>/dev/null || true)"
         if [ -z "$ERROR_MSG" ]; then
             log_debug "ignoring successful PostToolUse: $TOOL_NAME"
             exit 0
@@ -219,18 +242,15 @@ case "$EVENT_NAME" in
         ;;
     SessionStart)
         TITLE_MSG="Session Started"
-        MESSAGE="$(jq -r '(.cwd // .conversationId // empty) | select(type == "string")' <<<"$payload" 2>/dev/null || true)"
-        MESSAGE="${MESSAGE:-New session started}"
+        MESSAGE="${SESSION_INFO:-New session started}"
         ;;
     PreInvocation)
         TITLE_MSG="Model Invocation"
-        MESSAGE="$(jq -r '(.lastUserInput // empty) | select(type == "string")' <<<"$payload" 2>/dev/null || true)"
-        MESSAGE="${MESSAGE:-Starting model invocation}"
+        MESSAGE="${LAST_INPUT:-Starting model invocation}"
         ;;
     PostInvocation)
         TITLE_MSG="Invocation Complete"
-        MESSAGE="$(jq -r '(.lastUserInput // empty) | select(type == "string")' <<<"$payload" 2>/dev/null || true)"
-        MESSAGE="${MESSAGE:-Model invocation completed}"
+        MESSAGE="${LAST_INPUT:-Model invocation completed}"
         ;;
     *)
         TITLE_MSG="$EVENT_NAME"

@@ -236,6 +236,29 @@ captured_args() {
     rg -A1 -x -- '--timeout' "$CAPTURE_FILE" | rg -qx '5000'
 }
 
+@test "notify-agy.sh: preserves multiline text and handles mistyped nested fields" {
+    require_jq
+    run_agy_hook '{"hookEventName":"Stop","terminationReason":"NO_TOOL_CALL","toolCall":"not-an-object","lastUserInput":"Line 1\n  Line 2 \\path"}'
+
+    [ "$status" -eq 0 ]
+    [ "$output" = '{}' ]
+    captured="$(captured_args)"
+    [[ "$captured" == *$'Line 1\n  Line 2 \\path'* ]]
+
+    rm -f "$CAPTURE_FILE"
+    run_agy_hook '{"hookEventName":"PreToolUse","toolCall":{"name":"ask_question","args":{"questions":"not-an-array"}}}'
+    [ "$status" -eq 0 ]
+    [ "$output" = '{"decision":"allow"}' ]
+    [[ "$(captured_args)" == *"Awaiting your answer"* ]]
+
+    rm -f "$CAPTURE_FILE"
+    export AGY_NOTIFY_EVENTS='SessionStart'
+    run_agy_hook '{"hookEventName":"SessionStart","cwd":123,"conversationId":"conv-42"}'
+    [ "$status" -eq 0 ]
+    [ "$output" = '{}' ]
+    [[ "$(captured_args)" == *"conv-42"* ]]
+}
+
 @test "notify-agy.sh: malformed, empty, and missing jq fail open with JSON" {
     require_jq
     run_agy_hook 'invalid JSON'
