@@ -574,6 +574,10 @@ Notes:
 
 - Start a new `agy` session after configuring hooks and inspect loaded hooks
   inside the TUI with `/hooks`.
+- Tool permission prompts are not notified. Antigravity hooks expose no
+  notification or permission-request event, and `PreToolUse` runs before
+  Antigravity decides whether to prompt, so `agy` can wait for your approval
+  without a notification.
 - Antigravity CLI also has a built-in `"notifications"` boolean in
   `~/.gemini/antigravity-cli/settings.json` (default: `false`). Leave it `false`
   unless you want both built-in notifications and `tmux-notify-jump`.
