@@ -477,8 +477,8 @@ See the [official Copilot CLI hook setup](https://docs.github.com/en/copilot/how
 [Antigravity CLI (`agy`)](https://antigravity.google/docs/hooks) supports
 lifecycle command hooks configured in `hooks.json`. `notify-agy.sh` reads
 Antigravity's camelCase JSON payload from stdin, sends detached notifications,
-and returns the required JSON response on stdout (`{}` for `Stop` and other
-lifecycle hooks, `{"decision":"allow"}` for `PreToolUse`).
+and returns a JSON response on stdout (`{"decision":"allow"}` for
+`PreToolUse` on `ask_question`, `{}` otherwise).
 
 Install `jq`, then run the installer to register the `"tmux-notify-jump"` hook
 entry:
@@ -539,7 +539,11 @@ Default registered events:
 - `PreToolUse` (`matcher: "ask_question"`): notifies with `attention` priority
   (`Input Needed` and the first question text) right before `agy` prompts you
   with multiple-choice questions, and returns `{"decision":"allow"}` so the tool
-  runs normally.
+  runs normally. Antigravity treats `allow` as automatic approval, so the
+  wrapper returns it only for `ask_question`, which has no permission prompt.
+  Register the `PreToolUse` handler only with `matcher: "ask_question"`: for
+  any other tool the wrapper returns `{}` and sends nothing, so it never
+  approves tools for you.
 - `PostToolUse` (not registered by default to avoid per-tool hook overhead): if
   you add it manually in `hooks.json`, `notify-agy.sh` notifies with `attention`
   priority only when `.error` is non-empty.

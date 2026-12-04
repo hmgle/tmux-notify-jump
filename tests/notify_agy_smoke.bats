@@ -132,6 +132,21 @@ captured_args() {
     [ ! -f "$CAPTURE_FILE" ]
 }
 
+@test "notify-agy.sh: PreToolUse for other tools neither notifies nor approves" {
+    require_jq
+    run_agy_hook '{"hookEventName":"PreToolUse","toolCall":{"id":"toolu_02","name":"run_command","args":{"CommandLine":"rm -rf build"}}}'
+
+    [ "$status" -eq 0 ]
+    [ "$output" = '{}' ]
+    [ ! -f "$CAPTURE_FILE" ]
+
+    run_agy_hook '{"hookEventName":"PreToolUse"}'
+
+    [ "$status" -eq 0 ]
+    [ "$output" = '{}' ]
+    [ ! -f "$CAPTURE_FILE" ]
+}
+
 @test "notify-agy.sh: PostToolUse notifies only on error" {
     require_jq
     run_agy_hook '{"hookEventName":"PostToolUse","toolCall":{"name":"run_command"}}'

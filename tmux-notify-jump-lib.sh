@@ -1771,7 +1771,7 @@ tmux_notify_event_kind() {
         grok:post_tool_use_failure:*|grok:notification:permission_prompt|grok:notification:idle_prompt|\
         copilot:notification:permission_prompt|copilot:notification:elicitation_dialog|\
         opencode:permission.asked:*|opencode:session.error:*|step:ui_prompt_start:*|\
-        agy:PreToolUse:*|agy:PostToolUse:error|agy:Stop:ERROR|agy:Stop:MAX_INVOCATIONS|agy:Stop:MAX_FORCED_INVOCATIONS|agy:Stop:MAX_TOKEN_BUDGET_EXCEEDED)
+        agy:PreToolUse:ask_question|agy:PostToolUse:error|agy:Stop:ERROR|agy:Stop:MAX_INVOCATIONS|agy:Stop:MAX_FORCED_INVOCATIONS|agy:Stop:MAX_TOKEN_BUDGET_EXCEEDED)
             kind=attention
             ;;
     esac

@@ -59,6 +59,7 @@ EVENTS
     [ "$(tmux_notify_event_kind grok notification permission_prompt)" = attention ]
     [ "$(tmux_notify_event_kind grok notification auth_success)" = complete ]
     [ "$(tmux_notify_event_kind agy PreToolUse ask_question)" = attention ]
+    [ "$(tmux_notify_event_kind agy PreToolUse run_command)" = complete ]
     [ "$(tmux_notify_event_kind agy PostToolUse error)" = attention ]
     [ "$(tmux_notify_event_kind agy Stop ERROR)" = attention ]
     [ "$(tmux_notify_event_kind agy Stop NO_TOOL_CALL)" = complete ]

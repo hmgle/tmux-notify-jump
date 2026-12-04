@@ -112,9 +112,17 @@ fi
 EVENT_NAME="$(jq -r '(.hookEventName // empty) | select(type == "string")' <<<"$payload" 2>/dev/null || true)"
 EVENT_NAME="$(trim_ws "$EVENT_NAME")"
 
-# PreToolUse requires a decision field; "allow" delegates to the next hook or
-# default policy. Set it before any early exit so filtering never blocks tools.
+# Antigravity treats PreToolUse "allow" as automatic approval. Only ask_question,
+# which has no permission prompt, gets it; set it before any early exit so
+# filtering never blocks the question. Other tools get no decision and no
+# notification so a broad matcher cannot bypass permission prompts.
 if [ "$EVENT_NAME" = "PreToolUse" ]; then
+    TOOL_NAME="$(jq -r '(.toolCall.name // empty) | select(type == "string")' <<<"$payload" 2>/dev/null || true)"
+    TOOL_NAME="$(trim_ws "$TOOL_NAME")"
+    if [ "$TOOL_NAME" != "ask_question" ]; then
+        log_debug "ignoring unsupported PreToolUse tool: ${TOOL_NAME:-unknown}"
+        exit 0
+    fi
     HOOK_RESPONSE='{"decision":"allow"}'
 fi
 
@@ -177,22 +185,12 @@ case "$EVENT_NAME" in
         fi
         ;;
     PreToolUse)
-        TOOL_NAME="$(jq -r '(.toolCall.name // empty) | select(type == "string")' <<<"$payload" 2>/dev/null || true)"
-        TOOL_NAME="$(trim_ws "$TOOL_NAME")"
-        EVENT_SUBTYPE="$TOOL_NAME"
-        if [ "$TOOL_NAME" = "ask_question" ]; then
-            EVENT_LABEL="ask_question"
-            TITLE_MSG="Input Needed"
-            QUESTION="$(jq -r '(.toolCall.args.questions[0].question // empty) | select(type == "string")' <<<"$payload" 2>/dev/null || true)"
-            MESSAGE="${QUESTION:-Awaiting your answer}"
-        else
-            EVENT_LABEL="${TOOL_NAME:-PreToolUse}"
-            TITLE_MSG="Tool: ${TOOL_NAME:-Unknown}"
-            MESSAGE="$(jq -r '
-                (.toolCall.args.CommandLine // .toolCall.args.Path // .toolCall.args.toolSummary // empty)
-                | select(type == "string")
-            ' <<<"$payload" 2>/dev/null || true)"
-        fi
+        # Only ask_question reaches this point; see the early PreToolUse check.
+        EVENT_SUBTYPE="ask_question"
+        EVENT_LABEL="ask_question"
+        TITLE_MSG="Input Needed"
+        QUESTION="$(jq -r '(.toolCall.args.questions[0].question // empty) | select(type == "string")' <<<"$payload" 2>/dev/null || true)"
+        MESSAGE="${QUESTION:-Awaiting your answer}"
         ;;
     PostToolUse)
         TOOL_NAME="$(jq -r '(.toolCall.name // empty) | select(type == "string")' <<<"$payload" 2>/dev/null || true)"
