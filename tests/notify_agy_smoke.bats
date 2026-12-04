@@ -205,6 +205,13 @@ captured_args() {
     [ "$output" = '{"decision":"allow"}' ]
     [ ! -f "$CAPTURE_FILE" ]
 
+    # Directories merely named antigravity outside .gemini are not App/IDE state.
+    run_agy_hook '{"hookEventName":"Stop","terminationReason":"NO_TOOL_CALL","transcriptPath":"/srv/antigravity/home/.gemini/antigravity-cli/brain/id/.system_generated/logs/transcript.jsonl","artifactDirectoryPath":"/work/antigravity-ide/artifacts"}'
+    [ "$status" -eq 0 ]
+    [ "$output" = '{}' ]
+    [ -f "$CAPTURE_FILE" ]
+    rm -f "$CAPTURE_FILE"
+
     export AGY_NOTIFY_CLI_ONLY=0
     run_agy_hook '{"hookEventName":"Stop","terminationReason":"NO_TOOL_CALL","transcriptPath":"/home/user/.gemini/antigravity/brain/id/.system_generated/logs/transcript.jsonl"}'
     [ "$status" -eq 0 ]

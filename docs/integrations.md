@@ -559,8 +559,8 @@ Optional settings can be placed in the shared environment file:
 - `AGY_NOTIFY_STOP_REQUIRE_IDLE`: skip completion stops reporting
   `"fullyIdle": false` (`1`/`0`; default: `1`)
 - `AGY_NOTIFY_CLI_ONLY`: skip payloads whose `transcriptPath` or
-  `artifactDirectoryPath` identifies Antigravity App (`.../antigravity/...`) or
-  Antigravity IDE (`.../antigravity-ide/...`) since `~/.gemini/config/hooks.json`
+  `artifactDirectoryPath` identifies Antigravity App (`.../.gemini/antigravity/...`) or
+  Antigravity IDE (`.../.gemini/antigravity-ide/...`) since `~/.gemini/config/hooks.json`
   is shared across Antigravity products (`1`/`0`; default: `1`)
 - `AGY_NOTIFY_UI`: `notification` or `dialog` (falls back to `TMUX_NOTIFY_UI`)
 - `AGY_NOTIFY_UI_BY_EVENT`: per-event UI override (matches event label such as

@@ -51,9 +51,12 @@ is_valid_ui() {
 }
 
 is_non_cli_surface() {
+    # App and IDE keep state in .gemini/antigravity and .gemini/antigravity-ide;
+    # the CLI uses .gemini/antigravity-cli. Anchor on .gemini so unrelated
+    # directories named antigravity do not match.
     local path="${1:-}"
     case "$path" in
-        */antigravity|*/antigravity/*|*/antigravity-ide|*/antigravity-ide/*)
+        */.gemini/antigravity/*|*/.gemini/antigravity-ide/*)
             return 0
             ;;
     esac
