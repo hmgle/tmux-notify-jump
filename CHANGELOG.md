@@ -4,15 +4,25 @@ Notable changes to tmux-notify-jump are documented in this file.
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-04
+
 ### Added
 
 - Antigravity CLI (`agy`) lifecycle hook integration (`notify-agy.sh`) for
-  `Stop` (completion, errors, and limits) and `PreToolUse` (`ask_question`
-  prompts), plus optional `PostToolUse` error reporting. Install or remove the
-  `"tmux-notify-jump"` entry in `~/.gemini/config/hooks.json` with
-  `--configure-agy` (requires `jq`). Completion notifications wait until the
-  agent reports it is fully idle (`AGY_NOTIFY_STOP_REQUIRE_IDLE`).
+  `Stop` (completion once fully idle via `AGY_NOTIFY_STOP_REQUIRE_IDLE`,
+  errors, and limits) and `PreToolUse` (`ask_question` prompts), plus optional
+  `PostToolUse` error reporting. Tool permission prompts are not notified.
+  Install, update, or remove the `"tmux-notify-jump"` entry in
+  `~/.gemini/config/hooks.json` with `--configure-agy` (requires `jq`),
+  preserving other named hooks and custom fields such as `enabled` or
+  `PostToolUse`.
 - Antigravity wrapper and `hooks.json` checks in `--doctor`.
+
+### Fixed
+
+- Avoid pathname glob expansion when looking up event keys in `*_BY_EVENT` and
+  `*_BY_TYPE` settings by consolidating `lookup_kv_map` and `is_valid_ui` in
+  `tmux-notify-jump-lib.sh`.
 
 ## [1.7.2] - 2026-11-27
 
