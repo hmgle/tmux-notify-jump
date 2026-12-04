@@ -44,11 +44,6 @@ need() {
     exit 0
 }
 
-is_valid_ui() {
-    local ui="${1:-}"
-    [ "$ui" = "notification" ] || [ "$ui" = "dialog" ]
-}
-
 need jq
 
 if ! jq -e . >/dev/null 2>&1 <<<"$payload"; then

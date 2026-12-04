@@ -233,3 +233,45 @@ teardown() {
     run tmux_notify_tmux_key_is_valid "/"
     [ "$status" -ne 0 ]
 }
+
+# =============================================================================
+# is_valid_ui() and lookup_kv_map() tests
+# =============================================================================
+
+@test "is_valid_ui: accepts notification and dialog only" {
+    run is_valid_ui "notification"
+    [ "$status" -eq 0 ]
+    run is_valid_ui "dialog"
+    [ "$status" -eq 0 ]
+    run is_valid_ui ""
+    [ "$status" -ne 0 ]
+    run is_valid_ui "toast"
+    [ "$status" -ne 0 ]
+}
+
+@test "lookup_kv_map: trims entries, ignores malformed items, and preserves colons in values" {
+    run lookup_kv_map "ask_question" " , malformed , Stop : notification , ask_question : dialog , "
+    [ "$status" -eq 0 ]
+    [ "$output" = "dialog" ]
+
+    run lookup_kv_map "url" "url:http://example.com:8080"
+    [ "$status" -eq 0 ]
+    [ "$output" = "http://example.com:8080" ]
+
+    run lookup_kv_map "missing" "Stop:notification"
+    [ "$status" -ne 0 ]
+    [ -z "$output" ]
+}
+
+@test "lookup_kv_map: does not expand glob characters against files in cwd" {
+    mkdir -p "$TEST_TEMP_DIR/globdir"
+    touch "$TEST_TEMP_DIR/globdir/a:notification"
+    cd "$TEST_TEMP_DIR/globdir"
+
+    run lookup_kv_map "a" "*:notification,Stop:dialog"
+    [ "$status" -ne 0 ]
+
+    run lookup_kv_map "*" "*:notification,Stop:dialog"
+    [ "$status" -eq 0 ]
+    [ "$output" = "notification" ]
+}

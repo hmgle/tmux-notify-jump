@@ -45,42 +45,6 @@ need() {
     exit 0
 }
 
-is_valid_ui() {
-    local ui="${1:-}"
-    [ "$ui" = "notification" ] || [ "$ui" = "dialog" ]
-}
-
-lookup_kv_map() {
-    # Look up a key in a comma-separated key:value map.
-    # Example: task.completed:notification,task.failed:dialog
-    local key="${1:-}"
-    local map="${2:-}"
-    [ -n "$key" ] || return 1
-    [ -n "$map" ] || return 1
-
-    local entry=""
-    local map_key=""
-    local value=""
-    local IFS=","
-    for entry in $map; do
-        entry="$(trim_ws "$entry")"
-        case "$entry" in
-            *:*)
-                map_key="$(trim_ws "${entry%%:*}")"
-                value="$(trim_ws "${entry#*:}")"
-                ;;
-            *)
-                continue
-                ;;
-        esac
-        if [ "$map_key" = "$key" ]; then
-            printf '%s' "$value"
-            return 0
-        fi
-    done
-    return 1
-}
-
 need jq
 
 if ! jq -e . >/dev/null 2>&1 <<<"$payload"; then

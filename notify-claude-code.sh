@@ -35,49 +35,6 @@ log_debug() {
     printf '%s %s\n' "$(date '+%F %T')" "$*" >>"$logfile" 2>/dev/null || true
 }
 
-is_valid_ui() {
-    local ui="${1:-}"
-    [ "$ui" = "notification" ] || [ "$ui" = "dialog" ]
-}
-
-lookup_kv_map() {
-    # Lookup key in a comma-separated key:value map string.
-    #
-    # Example:
-    #   lookup_kv_map "idle_prompt" "idle_prompt:notification,permission_prompt:dialog"
-    #
-    # Prints value to stdout if found, otherwise prints nothing.
-    local key="${1:-}"
-    local map="${2:-}"
-    [ -n "$key" ] || return 1
-    [ -n "$map" ] || return 1
-
-    local entry=""
-    local k=""
-    local v=""
-    local IFS=","
-    for entry in $map; do
-        entry="$(trim_ws "$entry")"
-        [ -n "$entry" ] || continue
-        case "$entry" in
-            *:*)
-                k="${entry%%:*}"
-                v="${entry#*:}"
-                ;;
-            *)
-                continue
-                ;;
-        esac
-        k="$(trim_ws "$k")"
-        v="$(trim_ws "$v")"
-        if [ "$k" = "$key" ]; then
-            printf '%s' "$v"
-            return 0
-        fi
-    done
-    return 1
-}
-
 need() {
     if command -v "$1" >/dev/null 2>&1; then
         return 0

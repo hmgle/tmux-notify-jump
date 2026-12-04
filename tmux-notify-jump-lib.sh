@@ -3421,6 +3421,50 @@ tmux_notify_codex_event_enabled() {
         'agent-turn-complete,PermissionRequest,Stop'
 }
 
+# Check if a UI mode name is valid ("notification" or "dialog").
+is_valid_ui() {
+    local ui="${1:-}"
+    [ "$ui" = "notification" ] || [ "$ui" = "dialog" ]
+}
+
+# Look up a key in a comma-separated key:value map string.
+# Example: lookup_kv_map "Stop" "Stop:notification,ask_question:dialog"
+# Prints the trimmed value and returns 0 if found, or returns 1 otherwise.
+lookup_kv_map() {
+    local key="${1:-}"
+    local map="${2:-}"
+    [ -n "$key" ] || return 1
+    [ -n "$map" ] || return 1
+
+    map="${map//$'\n'/,}"
+    local -a entries=()
+    local IFS=','
+    read -r -a entries <<<"$map"
+    [ "${#entries[@]}" -gt 0 ] || return 1
+
+    local entry="" k="" v=""
+    for entry in "${entries[@]}"; do
+        entry="$(trim_ws "$entry")"
+        [ -n "$entry" ] || continue
+        case "$entry" in
+            *:*)
+                k="${entry%%:*}"
+                v="${entry#*:}"
+                ;;
+            *)
+                continue
+                ;;
+        esac
+        k="$(trim_ws "$k")"
+        v="$(trim_ws "$v")"
+        if [ "$k" = "$key" ]; then
+            printf '%s' "$v"
+            return 0
+        fi
+    done
+    return 1
+}
+
 # Format notification title with optional event type
 # Usage: format_notify_title "prefix" "event" "message" "show_type"
 # show_type: 1=show event type in brackets (default), 0=hide
