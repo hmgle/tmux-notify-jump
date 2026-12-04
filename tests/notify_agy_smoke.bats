@@ -350,6 +350,51 @@ FAKE
     [ "$status" -eq 0 ]
 }
 
+@test "install.sh: configure-agy preserves custom entry fields and rejects non-object entry" {
+    require_jq
+    install_dir_1="$TEST_TEMP_DIR/install1/bin"
+    install_dir_2="$TEST_TEMP_DIR/install2/bin"
+    hooks_file="$TEST_TEMP_DIR/agy/hooks.json"
+
+    run "$PROJECT_ROOT/install.sh" --bindir "$install_dir_1" --copy \
+        --configure-agy --agy-hooks-path "$hooks_file"
+    [ "$status" -eq 0 ]
+
+    # User disables the hook and adds PostToolUse manually inside tmux-notify-jump.
+    tmp_cfg="$TEST_TEMP_DIR/hooks.edited.json"
+    jq '.["tmux-notify-jump"] += {"enabled": false, "PostToolUse": [{"matcher": "*", "hooks": [{"type": "command", "command": "true"}]}]}' \
+        "$hooks_file" >"$tmp_cfg"
+    mv -f "$tmp_cfg" "$hooks_file"
+
+    # Re-running with the same bindir is idempotent and keeps custom fields.
+    run "$PROJECT_ROOT/install.sh" --bindir "$install_dir_1" --copy \
+        --configure-agy --agy-hooks-path "$hooks_file"
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"already configured"* ]]
+
+    # Re-running with a new bindir updates Stop/PreToolUse while preserving custom fields.
+    run "$PROJECT_ROOT/install.sh" --bindir "$install_dir_2" --copy \
+        --configure-agy --agy-hooks-path "$hooks_file"
+    [ "$status" -eq 0 ]
+    wrapper_2="$(cd -P -- "$install_dir_2" && pwd -P)/notify-agy.sh"
+    run jq -e --arg cmd "$wrapper_2" '
+        ("exec " + ([$cmd] | @sh)) as $expected |
+        .["tmux-notify-jump"].enabled == false and
+        (.["tmux-notify-jump"].PostToolUse | length) == 1 and
+        .["tmux-notify-jump"].Stop[0].command == $expected and
+        .["tmux-notify-jump"].PreToolUse[0].hooks[0].command == $expected
+    ' "$hooks_file"
+    [ "$status" -eq 0 ]
+
+    # Non-object tmux-notify-jump entry fails clearly without overwriting.
+    printf '{"tmux-notify-jump":"unexpected"}\n' >"$hooks_file"
+    run "$PROJECT_ROOT/install.sh" --bindir "$install_dir_2" --copy \
+        --configure-agy --agy-hooks-path "$hooks_file"
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"is not a JSON object"* ]]
+    [ "$(cat "$hooks_file")" = '{"tmux-notify-jump":"unexpected"}' ]
+}
+
 @test "install.sh: configure-agy fails clearly on missing jq or invalid JSON" {
     minimal_bin="$TEST_TEMP_DIR/minimal-bin"
     install_dir="$TEST_TEMP_DIR/install/bin"

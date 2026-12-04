@@ -491,7 +491,8 @@ By default the installer updates `~/.gemini/config/hooks.json` (Antigravity's
 global hooks file; hooks in `~/.gemini/antigravity-cli/settings.json` are not
 loaded). Override the file path with `--agy-hooks-path <path>` or
 `AGY_HOOKS_PATH` (for example, to write a project-level `.agents/hooks.json`).
-The installer backs up existing files, preserves other named hooks, and is
+The installer backs up existing files, preserves other named hooks (and extra
+fields such as `enabled` or `PostToolUse` inside `"tmux-notify-jump"`), and is
 idempotent. Use `--uninstall --configure-agy` to remove only the
 `"tmux-notify-jump"` key from `hooks.json` while keeping unrelated hooks.
 

@@ -857,8 +857,11 @@ configure_agy() {
         if ! jq -es 'length == 0 or (length == 1 and (.[0] | type == "object"))' "$cfg" >/dev/null 2>&1; then
             die "Antigravity hooks file has invalid JSON or non-object root; not modifying: $cfg"
         fi
+        if jq -es 'length == 1 and (.[0] | has("tmux-notify-jump")) and (.[0]["tmux-notify-jump"] | type != "object")' "$cfg" >/dev/null 2>&1; then
+            die "Antigravity hooks entry \"tmux-notify-jump\" is not a JSON object; not modifying: $cfg"
+        fi
         if jq -es --argjson entry "$hook_entry" \
-            'length == 1 and .[0]["tmux-notify-jump"] == $entry' "$cfg" >/dev/null 2>&1; then
+            'length == 1 and (.[0]["tmux-notify-jump"] | type == "object") and ((.[0]["tmux-notify-jump"] + $entry) == .[0]["tmux-notify-jump"])' "$cfg" >/dev/null 2>&1; then
             echo "Antigravity CLI already configured: $cfg"
             return 0
         fi
@@ -869,7 +872,7 @@ configure_agy() {
     if [ -f "$cfg" ]; then
         mode="$(file_mode "$cfg")"
         if ! jq -s --argjson entry "$hook_entry" \
-            '(.[0] // {}) | .["tmux-notify-jump"] = $entry' "$cfg" >"$tmp"; then
+            '(.[0] // {}) | .["tmux-notify-jump"] = ((.["tmux-notify-jump"] // {}) + $entry)' "$cfg" >"$tmp"; then
             rm -f "$tmp"
             die "Could not update Antigravity hooks: $cfg"
         fi
