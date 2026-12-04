@@ -178,6 +178,14 @@ case "$EVENT_NAME" in
                     MESSAGE="$LAST_INPUT"
                     ;;
                 *)
+                    # The loop also stops while subagents or background tasks
+                    # still run, then resumes when they report. Wait for the
+                    # fully idle stop; a missing field is treated as idle.
+                    if is_truthy "${AGY_NOTIFY_STOP_REQUIRE_IDLE:-1}" &&
+                        jq -e '.fullyIdle == false' >/dev/null 2>&1 <<<"$payload"; then
+                        log_debug "ignoring stop while background work is running: ${TERM_REASON:-unknown}"
+                        exit 0
+                    fi
                     TITLE_MSG="Response Complete"
                     MESSAGE="$LAST_INPUT"
                     ;;

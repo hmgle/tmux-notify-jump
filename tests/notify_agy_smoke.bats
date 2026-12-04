@@ -12,6 +12,7 @@ setup() {
     unset AGY_NOTIFY_TIMEOUT_MS AGY_NOTIFY_TIMEOUT_MS_BY_EVENT
     unset AGY_NOTIFY_BELL AGY_NOTIFY_TERMINAL_METHOD
     unset AGY_NOTIFY_CLI_ONLY AGY_NOTIFY_DEBUG AGY_NOTIFY_DEBUG_LOG
+    unset AGY_NOTIFY_STOP_REQUIRE_IDLE
     export HOME="$TEST_TEMP_DIR/home" TMUX_NOTIFY_CONFIG="$TEST_TEMP_DIR/absent-env"
     export TMUX_NOTIFY_FOCUS_ONLY_FALLBACK=1
     export TMUX_NOTIFY_FALLBACK_TARGET=0
@@ -99,6 +100,35 @@ captured_args() {
     [[ "$captured" == *$'--notify-kind\nattention'* ]]
     [[ "$captured" == *"Agy [Stop]: Turn Stopped (MAX_INVOCATIONS)"* ]]
     [[ "$captured" == *"Refactor module"* ]]
+}
+
+@test "notify-agy.sh: completion waits for fullyIdle unless disabled" {
+    require_jq
+    run_agy_hook '{"hookEventName":"Stop","terminationReason":"NO_TOOL_CALL","fullyIdle":false}'
+
+    [ "$status" -eq 0 ]
+    [ "$output" = '{}' ]
+    [ ! -f "$CAPTURE_FILE" ]
+
+    run_agy_hook '{"hookEventName":"Stop","terminationReason":"ERROR","error":"boom","fullyIdle":false}'
+
+    [ "$status" -eq 0 ]
+    [ "$output" = '{}' ]
+    [[ "$(captured_args)" == *"Agy [Stop]: Turn Failed"* ]]
+
+    rm -f "$CAPTURE_FILE"
+    run_agy_hook '{"hookEventName":"Stop","terminationReason":"MAX_INVOCATIONS","fullyIdle":false}'
+
+    [ "$status" -eq 0 ]
+    [[ "$(captured_args)" == *"Agy [Stop]: Turn Stopped (MAX_INVOCATIONS)"* ]]
+
+    rm -f "$CAPTURE_FILE"
+    export AGY_NOTIFY_STOP_REQUIRE_IDLE=0
+    run_agy_hook '{"hookEventName":"Stop","terminationReason":"NO_TOOL_CALL","fullyIdle":false}'
+
+    [ "$status" -eq 0 ]
+    [ "$output" = '{}' ]
+    [[ "$(captured_args)" == *"Agy [Stop]: Response Complete"* ]]
 }
 
 @test "notify-agy.sh: Stop USER_CANCELED is skipped while emitting JSON" {

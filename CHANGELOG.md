@@ -10,7 +10,8 @@ Notable changes to tmux-notify-jump are documented in this file.
   `Stop` (completion, errors, and limits) and `PreToolUse` (`ask_question`
   prompts), plus optional `PostToolUse` error reporting. Install or remove the
   `"tmux-notify-jump"` entry in `~/.gemini/config/hooks.json` with
-  `--configure-agy` (requires `jq`).
+  `--configure-agy` (requires `jq`). Completion notifications wait until the
+  agent reports it is fully idle (`AGY_NOTIFY_STOP_REQUIRE_IDLE`).
 - Antigravity wrapper and `hooks.json` checks in `--doctor`.
 
 ## [1.7.2] - 2026-11-27

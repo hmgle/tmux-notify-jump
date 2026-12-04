@@ -535,7 +535,10 @@ Default registered events:
   `lastUserInput` as the body when available) and routes with `attention`
   priority on `ERROR` or limit stops (`MAX_INVOCATIONS`,
   `MAX_FORCED_INVOCATIONS`, `MAX_TOKEN_BUDGET_EXCEEDED`). `USER_CANCELED` stops
-  are ignored.
+  are ignored. Completion stops with `"fullyIdle": false` are also skipped:
+  the agent stopped while subagents or background tasks were still running and
+  resumes when they report, so you hear from it once it is fully idle. Error
+  and limit stops always notify.
 - `PreToolUse` (`matcher: "ask_question"`): notifies with `attention` priority
   (`Input Needed` and the first question text) right before `agy` prompts you
   with multiple-choice questions, and returns `{"decision":"allow"}` so the tool
@@ -553,6 +556,8 @@ Optional settings can be placed in the shared environment file:
 - `AGY_NOTIFY_EVENTS`: event whitelist (empty = default: `Stop,PreToolUse,PostToolUse`)
 - `AGY_NOTIFY_EXCLUDE_EVENTS`: event blacklist (set to `*` to disable all)
 - `AGY_NOTIFY_SHOW_EVENT_TYPE`: include `[event]` in the title (`1`/`0`; default: `1`)
+- `AGY_NOTIFY_STOP_REQUIRE_IDLE`: skip completion stops reporting
+  `"fullyIdle": false` (`1`/`0`; default: `1`)
 - `AGY_NOTIFY_CLI_ONLY`: skip payloads whose `transcriptPath` or
   `artifactDirectoryPath` identifies Antigravity App (`.../antigravity/...`) or
   Antigravity IDE (`.../antigravity-ide/...`) since `~/.gemini/config/hooks.json`
